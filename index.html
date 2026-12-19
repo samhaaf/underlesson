@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Underlesson</title>
+<meta name="claude:search" content="Underlesson is an original browser game hidden beneath a dull school-desk maths lesson. You find a tear in the page, drop into a dark 3D paper world seen in third person and lit by a small lamp, and meet a rigged left-or-right choice that can only be beaten by doing something it never offered. The game records how you play and reads it back to you. A surreal adaptive fantasy game, a mind game, with no instructions.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one full-screen stage. A pale institutional lesson sheet lies on top;
+   the game is the dark underside of that same sheet, seen by lamplight. Single theme by choice. */
+:root{
+  --ink:#0b0d1c;        /* the dark under the page */
+  --sheet:#dfe3da;      /* the lesson sheet */
+  --sheet-ink:#27303a;  /* print on the sheet */
+  --chalk:#e8e6dc;      /* lines drawn below */
+  --lamp:#f2a541;       /* the only warm thing */
+  --bruise:#6d5a9c;     /* the Weigher, margin handwriting */
+  --voice:'IM Fell English',Georgia,'Times New Roman',serif;
+  --desk:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--chalk);font-family:var(--voice);overflow:hidden}
+button,input{font:inherit}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+
+/* ---------- the lesson ---------- */
+#desk{position:absolute;inset:0;z-index:5;background:var(--sheet);color:var(--sheet-ink);
+  font-family:var(--desk);font-size:15px;display:flex;flex-direction:column;
+  transition:transform .9s cubic-bezier(.6,0,.9,.4),opacity .9s}
+#desk.gone{transform:translateY(-104%) rotate(-2deg);opacity:.2}
+#desk header{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;
+  padding:12px 20px;border-bottom:1px solid #b9c0b6;font-size:12px;letter-spacing:.08em}
+.sheet{flex:1;padding:32px 20px 20px;max-width:64ch;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  background-image:repeating-linear-gradient(transparent 0 31px,#c9d0c6 31px 32px)}
+.qn{margin:0;font-size:12px;letter-spacing:.08em;color:#5d6a70}
+.q{margin:0;font-size:18px;line-height:32px;font-weight:500;text-wrap:balance}
+#qf{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#qf label{font-size:12px;letter-spacing:.08em}
+#ans{width:10ch;padding:6px 8px;border:1px solid var(--sheet-ink);background:#f1f3ec;color:var(--sheet-ink);border-radius:2px}
+#qf button{padding:6px 16px;border:1px solid var(--sheet-ink);background:var(--sheet-ink);color:var(--sheet);border-radius:2px;cursor:pointer}
+.fb{margin:0;min-height:32px;line-height:32px;font-size:13px;color:#5d6a70}
+.margin{margin:0;min-height:64px;font-family:var(--voice);font-style:italic;font-size:22px;line-height:32px;
+  color:var(--bruise);transform:rotate(-1.2deg);transform-origin:left}
+#tear{position:absolute;right:0;bottom:0;width:var(--tear,64px);height:var(--tear,64px);border:0;padding:0;cursor:pointer;
+  background:var(--ink);clip-path:polygon(100% 0,100% 100%,0 100%,22% 78%,30% 58%,52% 50%,60% 28%,82% 22%);
+  transition:width 1.2s,height 1.2s}
+#tear::after{content:"";position:absolute;right:26%;bottom:22%;width:7px;height:10px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;
+  background:var(--lamp);box-shadow:0 0 14px 5px rgba(242,165,65,.55);animation:flick 1.3s infinite alternate}
+@keyframes flick{from{opacity:.75;transform:translateY(0)}to{opacity:1;transform:translateY(-1.5px)}}
+
+/* ---------- the game ---------- */
+#game{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#c{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#say{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);margin:0;width:min(62ch,calc(100% - 32px));
+  text-align:center;font-size:clamp(17px,2.3vw,23px);line-height:1.35;font-style:italic;text-wrap:balance;
+  text-shadow:0 0 12px var(--ink),0 0 4px var(--ink),0 1px 2px var(--ink);opacity:0;transition:opacity .5s;cursor:pointer;min-height:2.7em}
+#say.on{opacity:1}
+#choices{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:12px;justify-content:center;width:calc(100% - 32px)}
+#choices button,#askf button{font-family:var(--voice);font-size:18px;padding:6px 18px;background:rgba(11,13,28,.8);color:var(--chalk);
+  border:1px solid var(--chalk);border-radius:2px;cursor:pointer}
+#choices button:hover,#askf button:hover{border-color:var(--lamp);color:var(--lamp)}
+#askf{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px;justify-content:center;
+  align-items:center;width:calc(100% - 32px)}
+#askf label{flex-basis:100%;text-align:center;font-style:italic;font-size:20px}
+#ask{width:min(34ch,100%);padding:6px 10px;background:rgba(11,13,28,.85);color:var(--chalk);border:0;border-bottom:1px solid var(--chalk);
+  font-family:var(--voice);font-size:19px}
+#death{position:absolute;inset:0;z-index:3;background:var(--ink);display:flex;flex-direction:column;gap:24px;align-items:center;justify-content:center;
+  padding:16px;cursor:pointer}
+#deathText{margin:0;max-width:44ch;text-align:center;font-size:clamp(19px,2.6vw,26px);line-height:1.4;text-wrap:balance}
+#tally{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:44ch}
+#tally span{display:inline-block;height:18px;border-left:1.5px solid var(--chalk);opacity:.6}
+#tally span:nth-child(5n){margin-right:12px;transform:skewX(-50deg) translateX(-20px) scaleY(1.3)}
+#snd{position:absolute;top:10px;right:12px;z-index:4;background:none;border:0;color:var(--chalk);opacity:.45;font-family:var(--desk);
+  font-size:11px;letter-spacing:.08em;cursor:pointer;padding:6px}
+#snd:hover,#logb:hover{opacity:1}
+#logb{position:absolute;top:10px;right:104px;z-index:4;background:none;border:0;color:var(--chalk);opacity:.45;font-family:var(--desk);
+  font-size:11px;letter-spacing:.08em;cursor:pointer;padding:6px}
+#logp{position:absolute;inset:0;z-index:6;background:rgba(11,13,28,.96);padding:24px 20px;display:flex;flex-direction:column;gap:12px;
+  font-family:var(--desk);font-size:13px;overflow:auto}
+#logp h2{margin:0;font-family:var(--voice);font-weight:400;font-size:26px}
+#logp p{margin:0;max-width:70ch;opacity:.75}
+#logrows{margin:0;white-space:pre-wrap;line-height:1.6}
+#logjson{width:100%;min-height:120px;background:#070812;color:var(--chalk);border:1px solid #3a3d55;font-family:var(--desk);font-size:11px}
+#logp .row{display:flex;gap:12px;flex-wrap:wrap}
+#logp button{font-family:var(--desk);font-size:12px;padding:6px 14px;background:none;color:var(--chalk);border:1px solid var(--chalk);border-radius:2px;cursor:pointer}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){#desk{transition:none}#tear{transition:none}#tear::after{animation:none}#say{transition:none}}
+</style>
+</head>
+<body>
+
+<section id="game" aria-label="The game under the lesson">
+  <canvas id="c"></canvas>
+  <div id="choices"></div>
+  <form id="askf" hidden>
+    <label for="ask">What did you come down here for?</label>
+    <input id="ask" autocomplete="off" maxlength="120">
+    <button>Answer</button>
+  </form>
+  <p id="say" aria-live="polite"></p>
+  <div id="death" hidden><p id="deathText"></p><div id="tally"></div></div>
+  <button id="snd" type="button">SOUND OFF</button>
+  <button id="logb" type="button">WHAT YOU TRIED</button>
+  <div id="logp" hidden>
+    <h2>What you tried</h2>
+    <p>Every interaction, counted. Lines ending in "nothing happened" are things you reached for that have no response yet.</p>
+    <div class="row"><button id="logcopy" type="button">Copy full log</button><button id="logclose" type="button">Close</button></div>
+    <pre id="logrows"></pre>
+    <label for="logjson">Full log</label>
+    <textarea id="logjson" readonly></textarea>
+  </div>
+</section>
+
+<section id="desk" aria-label="Lesson">
+  <header><span>DESK 14</span><span>UNIT 7 · RATIO AND RATE</span><span id="clock"></span></header>
+  <div class="sheet">
+    <p class="qn" id="qn"></p>
+    <p class="q" id="q"></p>
+    <form id="qf">
+      <label for="ans">ANSWER</label>
+      <input id="ans" autocomplete="off" inputmode="decimal">
+      <button>Check</button>
+    </form>
+    <p class="fb" id="fb"></p>
+    <p class="margin" id="margin"></p>
+  </div>
+  <button id="tear" type="button" aria-label="A torn corner of the page. Something is lit underneath."></button>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const W=960,H=600,KEY='underlesson.v1';
+const hyp=Math.hypot,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),pick=a=>a[Math.floor(Math.random()*a.length)];
+const CH='#e8e6dc',LAMP='#f2a541',BRUISE='#6d5a9c';
+const pl_=n=>n===1?'':'s';
+
+/* ================= what the game keeps about you ================= */
+const fresh=()=>({visits:0,last:0,deskSec:0,right:0,wrong:0,blank:0,via:'',firstMove:-1,dist:0,deaths:0,log:[],
+  L:0,R:0,gap:0,edge:0,well:0,wellLooks:0,scattered:0,crane:false,asked:0,solved:'',away:0,awaySec:0,doorUsed:0,
+  said:'',reached:false,stayed:false,talkSmall:0,pinLooks:0,ix:[],ixc:{}});
+let P=fresh(),sinceLast=0;
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&typeof d==='object'){P=Object.assign(fresh(),d);if(!Array.isArray(P.ix))P.ix=[];if(!P.ixc)P.ixc={};if(P.last)sinceLast=Date.now()-P.last}}catch(e){}
+function save(){P.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}}
+function ago(ms){const m=ms/60000;if(m<1.5)return'barely a minute';if(m<60)return Math.round(m)+' minutes';
+  const h=m/60;if(h<48)return Math.round(h)+' hour'+pl_(Math.round(h));return Math.round(h/24)+' days'}
+
+/* ================= the voice ================= */
+const sayEl=$('say');let sayQ=[],sayT=0,sayCur='',quiet=[];
+function say(...l){sayQ.push(...l)}
+function sayNow(...l){sayQ=[];sayT=0;say(...l)}
+function skipSay(){if(sayCur||sayQ.length)sayT=0}
+function whenQuiet(f){quiet.push(f)}
+function tickSay(dt){sayT-=dt;if(sayT>0)return;
+  if(sayQ.length){sayCur=sayQ.shift();sayEl.textContent=sayCur;sayEl.classList.add('on');sayT=1.8+sayCur.length*.055}
+  else{if(sayCur){sayCur='';sayEl.classList.remove('on')}
+    if(quiet.length){const q=quiet;quiet=[];q.forEach(f=>f())}}}
+sayEl.addEventListener('click',skipSay);
+const chEl=$('choices');
+function choices(list){chEl.textContent='';for(const c of list){const b=document.createElement('button');b.type='button';
+  b.textContent=c.t;b.addEventListener('click',c.f);chEl.appendChild(b)}}
+function noChoices(){chEl.textContent=''}
+
+/* ================= sound ================= */
+let AC=null,master=null,sndOn=false;
+$('snd').addEventListener('click',()=>{try{
+  if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=0;
+    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;lp.connect(master);master.connect(AC.destination);
+    [[55,'triangle',.5],[82.6,'sine',.3],[110.4,'sine',.22],[164.2,'sine',.08]].forEach(([f,ty,g],i)=>{
+      const o=AC.createOscillator(),gn=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
+      o.type=ty;o.frequency.value=f;gn.gain.value=g;l.frequency.value=.05+.03*i;lg.gain.value=g*.5;
+      l.connect(lg);lg.connect(gn.gain);o.connect(gn);gn.connect(lp);o.start();l.start()})}
+  AC.resume();sndOn=!sndOn;master.gain.linearRampToValueAtTime(sndOn?.16:0,AC.currentTime+.8);
+  $('snd').textContent=sndOn?'SOUND ON':'SOUND OFF'}catch(e){}});
+function tone(f0,f1,d,v){if(!AC||!sndOn)return;try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
+  o.type='sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);
+  g.gain.setValueAtTime(v||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(t+d)}catch(e){}}
+
+/* ================= the lesson on top ================= */
+const deskEl=$('desk'),deskT0=performance.now();let qi=0,inGame=false,deskIdle=0;
+const deskSecs=()=>Math.round((performance.now()-deskT0)/1000);
+const QS=[
+  {q:()=>'A ferry carries 12 crates on each crossing. How many crossings does it need to move 84 crates?',a:7},
+  {q:()=>'A lamp burns 3 ml of oil each hour. For how many hours will 27 ml last?',a:9},
+  {q:()=>'On a balance, 4 stones weigh the same as 10 apples. How many apples balance 6 stones?',a:15},
+  {q:()=>`You have been at this desk for ${deskSecs()} seconds. A lesson lasts 2,400. How many seconds are left? You do not have to answer this one.`,a:null},
+  {q:()=>'There is a tear in the corner of this page. How long have you known about it?',a:null,last:true}];
+const QAFTER={q:()=>'A game waits one day for every day you are away. How many days will it wait?',a:null,after:true};
+function showQ(){const Q=P.reached?QAFTER:QS[qi];$('qn').textContent=`PROBLEM ${P.reached?6:qi+1} OF 40`;$('q').textContent=Q.q();$('ans').value=''}
+$('qf').addEventListener('submit',e=>{e.preventDefault();deskIdle=0;const Q=P.reached?QAFTER:QS[qi],v=$('ans').value.trim();
+  if(Q.after){$('fb').textContent='Recorded.';$('margin').textContent='longer than that.';return}
+  if(!v){P.blank++;$('fb').textContent='Blank. Recorded.'}
+  else if(Q.a===null)$('fb').textContent='Recorded.';
+  else if(Number(v)===Q.a){P.right++;$('fb').textContent='Correct. Recorded.'}
+  else{P.wrong++;$('fb').textContent='Incorrect. Recorded.'}
+  if(Q.last){$('margin').textContent='long enough.';setTimeout(()=>enter('lesson'),900);return}
+  qi++;showQ();grow()});
+function grow(){deskEl.style.setProperty('--tear',Math.min(64+qi*26+Math.floor(deskIdle/8)*14,220)+'px')}
+setInterval(()=>{const d=new Date();$('clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  if(inGame)return;deskIdle++;grow();
+  if(!P.reached&&P.visits<=1){if(deskIdle===14)$('margin').textContent='the corner.';if(deskIdle===30)$('margin').textContent='you can stop doing the lesson.'}},1000);
+$('tear').addEventListener('click',()=>enter('tear'));
+function enter(via){if(inGame)return;inGame=true;if(!P.via){P.via=via;P.deskSec=deskSecs()}
+  deskEl.classList.add('gone');setTimeout(()=>{if(inGame)deskEl.hidden=true},950);tone(220,55,1.2,.1);
+  go('field',120,330);save()}
+function surface(){inGame=false;noChoices();sayQ=[];sayT=0;quiet=[];reading=false;frozen=false;for(const k in keys)keys[k]=0;deskEl.hidden=false;showQ();$('fb').textContent='';
+  $('margin').textContent='it is still down here. so is the field.';deskEl.style.setProperty('--tear','200px');
+  requestAnimationFrame(()=>deskEl.classList.remove('gone'))}
+
+/* ================= interaction tracking ================= */
+// Everything the player tries is kept, including the things that do nothing yet,
+// so the ones that turn out to be interesting can be given a response later.
+function track(kind,o,res){const e={v:P.visits,t:Math.round((performance.now()-deskT0)/1000),s:sn,k:kind,o,x:Math.round(pl.x),y:Math.round(pl.y),r:res||''};
+  P.ix.push(e);if(P.ix.length>500)P.ix.shift();
+  const key=sn+' / '+o+' / '+kind+(res==='none'?' / nothing happened':'');P.ixc[key]=(P.ixc[key]||0)+1}
+let toldUnhandled=false;
+function unhandled(){tone(180,150,.18,.05);if(!toldUnhandled){toldUnhandled=true;say('Nothing happens. I wrote down that you tried.')}}
+function logText(){const prof=Object.assign({},P);delete prof.ix;delete prof.ixc;
+  return JSON.stringify({summary:P.ixc,profile:prof,events:P.ix},null,1)}
+$('logb').addEventListener('click',()=>{const rows=Object.entries(P.ixc).sort((a,b)=>b[1]-a[1]);
+  $('logrows').textContent=rows.length?rows.map(([k,n])=>String(n).padStart(4)+'  '+k).join('\n'):'Nothing recorded yet.';
+  $('logjson').value=logText();$('logp').hidden=false});
+$('logclose').addEventListener('click',()=>{$('logp').hidden=true});
+$('logcopy').addEventListener('click',()=>{const done=()=>{$('logcopy').textContent='Copied'};
+  try{navigator.clipboard.writeText(logText()).then(done,()=>{$('logjson').select()})}catch(e){$('logjson').select()}});
+
+/* ================= three.js stage ================= */
+const cv=$('c'),U=.05,V3=THREE.Vector3;
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+const S3=new THREE.Scene();S3.background=new THREE.Color(0x05060d);S3.fog=new THREE.FogExp2(0x05060d,.036);
+const CAM=new THREE.PerspectiveCamera(52,1.6,.1,300);
+S3.add(new THREE.AmbientLight(0x5a62a0,.6));
+const moon=new THREE.DirectionalLight(0x8890d0,.38);moon.position.set(-4,10,6);S3.add(moon);
+function resize(){const g=$('game'),w=g.clientWidth||W,h=g.clientHeight||H;R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  R.setSize(w,h,false);CAM.aspect=w/h;CAM.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+const mat=(c,o)=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true,shininess:0},o||{}));
+const CHM=mat(0xe8e6dc),BRM=mat(0x3b3360),DKM=mat(0x4a4672),MOSS=mat(0x7fa08a),VOID=new THREE.MeshBasicMaterial({color:0x020308}),
+  LAMPM=new THREE.MeshBasicMaterial({color:0xf2a541,fog:false}),SHEETM=new THREE.MeshBasicMaterial({color:0xdfe3da,fog:false}),
+  LINEM=new THREE.LineBasicMaterial({color:0xe8e6dc,transparent:true,opacity:.7}),
+  PALE=new THREE.MeshBasicMaterial({color:0xe8e6dc,side:THREE.DoubleSide}),
+  PTM=new THREE.PointsMaterial({color:0xe8e6dc,size:.08}),GHOST=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
+function at(o,x,y,h){o.position.set(x*U,h||0,y*U);return o}
+function mesh(geo,m,par,x,y,h){const o=new THREE.Mesh(geo,m);at(o,x,y,h);par.add(o);return o}
+function edged(o){o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry),LINEM));return o}
+function named(o,n){o.userData.thing=n;return o}
+function rod(a,b,r,m,par){const d=new V3().subVectors(b,a),o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),5),m);
+  o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new V3(0,1,0),d.clone().normalize());par.add(o);return o}
+function line2(par){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0],3));
+  const l=new THREE.Line(g,LINEM);l.frustumCulled=false;par.add(l);return l}
+function setLine(l,ax,ay,az,bx,by,bz){const p=l.geometry.attributes.position;p.setXYZ(0,ax,ay,az);p.setXYZ(1,bx,by,bz);p.needsUpdate=true}
+function points(n,par){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(n*3),3));
+  const p=new THREE.Points(g,PTM);p.frustumCulled=false;par.add(p);return p}
+
+const bgCache={};
+function paper(name,w,base){if(bgCache[name])return bgCache[name];const c=document.createElement('canvas');c.width=w;c.height=H;
+  const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,w,H);
+  for(let i=0;i<w*2.2;i++){x.fillStyle=`rgba(232,230,220,${Math.random()*.07})`;x.fillRect(Math.random()*w,Math.random()*H,1.6,1.6)}
+  x.strokeStyle='rgba(232,230,220,.09)';x.lineWidth=1.5;x.beginPath();
+  for(let y=44;y<H;y+=32){x.moveTo(0,y+.5);x.lineTo(w,y+.5)}x.stroke();
+  x.save();x.scale(-1,1);x.fillStyle='rgba(232,230,220,.1)';x.font='500 15px "IBM Plex Mono",monospace';   // the lesson, showing through
+  for(let k=0;k<w;k+=960){x.fillText('DESK 14      UNIT 7 · RATIO AND RATE',-k-900,30);x.fillText('A ferry carries 12 crates on each crossing.',-k-860,102)}
+  x.restore();return bgCache[name]=c}
+function ground(par,name,x0,x1,base,y0,y1){y0=y0||0;y1=y1||H;const t=new THREE.CanvasTexture(paper(name,x1-x0,base));
+  t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;
+  const o=new THREE.Mesh(new THREE.PlaneGeometry((x1-x0)*U,(y1-y0)*U),new THREE.MeshPhongMaterial({map:t,shininess:0}));
+  o.rotation.x=-Math.PI/2;at(o,(x0+x1)/2,(y0+y1)/2,0);o.userData.ground=true;par.add(o);return o}
+
+function mkWick(m,lit){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.ConeGeometry(.42,1.25,7),m);b.position.y=.625;g.add(b);
+  const f=new THREE.Mesh(new THREE.ConeGeometry(.13,.44,6),LAMPM);f.position.y=1.5;f.visible=!!lit;g.add(f);g.userData.f=f;g.userData.b=b;return g}
+const WINGG=(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-.12,0,0,.28,0,0,-.05,0,.6],3));return g})();
+function mkCrane(par){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.ConeGeometry(.1,.8,3),PALE);b.rotation.z=-Math.PI/2;g.add(b);
+  const w1=new THREE.Mesh(WINGG,PALE),w2=new THREE.Mesh(WINGG,PALE);w2.scale.z=-1;g.add(w1,w2);g.userData.w=[w1,w2];par.add(g);return g}
+function flap(c,t,on){const a=on?Math.sin(t*16)*.8:-.45;c.userData.w[0].rotation.x=a;c.userData.w[1].rotation.x=-a}
+
+/* the player and the lamp */
+const PL3=mkWick(CHM,true);S3.add(PL3);
+const lamp=new THREE.PointLight(0xf2a541,1.5,24,1.4);lamp.position.y=1.8;PL3.add(lamp);
+const pet=mkCrane(S3);pet.scale.setScalar(.7);
+let yaw=-1,camH=5.5,camD=10.5;const camT=new V3();
+
+/* ================= player, input ================= */
+const pl={x:120,y:330,tx:null,ty:null,act:null,still:0,walk:0,moving:false,stuck:0,path:null,bump:0,bumpCool:0};
+const keys={};let scene=null,sn='',T=0,dead=0,deadAge=0,frozen=false,sceneT=0,reading=false,lingered={};
+const KM={ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r',ArrowUp:'u',w:'u',W:'u',ArrowDown:'d',s:'d',S:'d',q:'q',Q:'q',e:'e',E:'e'};
+addEventListener('keydown',e=>{if(!inGame||e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
+  if(KM[e.key]){keys[KM[e.key]]=1;e.preventDefault()}
+  else if(e.key===' '||e.key==='f'||e.key==='F'||e.key==='Enter'){if(e.target.tagName==='BUTTON'&&e.key!=='f'&&e.key!=='F')return;e.preventDefault();
+    if(dead>0){if(deadAge>.5)dead=.01}else interact()}});
+addEventListener('keyup',e=>{if(KM[e.key])keys[KM[e.key]]=0});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+function things(){return scene&&scene.things?scene.things():[]}
+function nearThing(x,y,extra){let best=null,bd=1e9;for(const s of things()){const d=hyp(s.x-x,s.y-y)-s.r;if(d<extra&&d<bd){bd=d;best=s}}return best}
+function interact(){if(frozen)return;if(reading){skipSay();return}
+  const s=nearThing(pl.x,pl.y,42);
+  if(!s){track('use','open ground','none');skipSay();return}
+  if(s.act){track('use',s.n,'acted');s.act()}else{track('use',s.n,'none');unhandled()}}
+
+const RC=new THREE.Raycaster(),GP=new THREE.Plane(new V3(0,1,0),0);let pd=null;
+cv.addEventListener('pointerdown',e=>{pd={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,drag:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}} );
+cv.addEventListener('pointermove',e=>{if(!pd)return;if(!pd.drag&&hyp(e.clientX-pd.x,e.clientY-pd.y)>7)pd.drag=true;
+  if(pd.drag){yaw-=(e.clientX-pd.lx)*.006;camH=clamp(camH+(e.clientY-pd.ly)*.03,2,12)}pd.lx=e.clientX;pd.ly=e.clientY});
+cv.addEventListener('pointerup',e=>{const p=pd;pd=null;if(p&&!p.drag)clickAt(e)});
+cv.addEventListener('pointercancel',()=>{pd=null});
+cv.addEventListener('wheel',e=>{camD=clamp(camD+e.deltaY*.01,5,18);e.preventDefault()},{passive:false});
+function clickAt(e){if(!inGame||dead>0||frozen||!scene)return;if(reading){skipSay();return}
+  const r=cv.getBoundingClientRect();RC.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height*2-1)},CAM);
+  let th=null;
+  for(const h of RC.intersectObjects(scene.g.children,true)){if(!h.object.isMesh)continue;let o=h.object;while(o&&!o.userData.thing)o=o.parent;
+    if(o){const n=o.userData.thing;th=things().find(t=>t.n===n)||null;if(th)break}
+    if(h.object.userData.ground)break}
+  pl.path=null;pl.stuck=0;
+  if(th){track('click',th.n,th.act?'acted':'none');const d=hyp(pl.x-th.x,pl.y-th.y)||1,k=Math.min(1,(th.r+16)/d);
+    pl.tx=th.x+(pl.x-th.x)*k;pl.ty=th.y+(pl.y-th.y)*k;pl.act=th;return}
+  const pt=RC.ray.intersectPlane(GP,new V3());if(!pt)return;
+  pl.tx=clamp(pt.x/U,scene.minX==null?20:scene.minX,scene.w-(scene.maxPad==null?20:scene.maxPad));pl.ty=clamp(pt.z/U,20,H-20);pl.act=null}
+$('death').addEventListener('click',()=>{if(deadAge>.5)dead=.01});
+
+function go(name,x,y){if(scene&&scene.g)scene.g.visible=false;sn=name;scene=SC[name];
+  if(!scene.g){scene.g=new THREE.Group();S3.add(scene.g);scene.build(scene.g)}scene.g.visible=true;
+  pl.x=x;pl.y=y;pl.path=null;pl.tx=null;pl.act=null;pl.still=0;sceneT=0;frozen=false;reading=false;quiet=[];lingered={};noChoices();$('askf').hidden=true;pl.stuck=0;
+  camT.set(x*U,0,y*U);scene.spawn=[x,y];track('arrive',name);if(scene.enter)scene.enter();save()}
+function die(where,text){if(dead>0)return;P.deaths++;P.log.push(where);if(P.log.length>48)P.log.shift();track('death',where);
+  $('deathText').textContent=text;const tl=$('tally');tl.textContent='';for(let i=0;i<Math.min(P.deaths,60);i++)tl.appendChild(document.createElement('span'));
+  $('death').hidden=false;dead=4.2;deadAge=0;frozen=false;reading=false;quiet=[];if(scene&&scene.pan)scene.pan=null;pl.path=null;pl.tx=null;pl.act=null;
+  sayQ=[];sayT=0;tone(330,40,.9,.14);save()}
+function finishArrive(){if(pl.path&&pl.path.length){const n=pl.path.shift();pl.tx=n[0];pl.ty=n[1];pl.stuck=0;return}
+  const a=pl.act;pl.tx=null;pl.act=null;if(a&&hyp(pl.x-a.x,pl.y-a.y)<a.r+46){if(a.act)a.act();else unhandled()}}
+
+/* ================= words for dying ================= */
+const PAN_DEATHS=[
+ 'The pan carries you halfway and opens, like a hand that has changed its mind.',
+ 'The pan was the right one. The chain was not.',
+ 'You are lifted, weighed, and found to be exactly as heavy as someone who falls.',
+ 'Halfway across, the pan turns over, politely, the way a page turns.',
+ 'The pan holds. The Weigher sneezes.',
+ 'It carries you across and sets you down gently. The far side was the other pan all along.',
+ 'The pan fills with rain. Nobody told you it could rain down here.',
+ 'You are carried across. Then you are carried back. Then it lets go in between.',
+ 'The pan tips. You have time to count the ruled lines on the way down. Eleven.',
+ 'This pan was the correct one yesterday.'];
+const EDGE_DEATH='You walk off the edge of the page. Nothing is drawn there, including a floor.';
+const EPITAPH={L:'The left pan.',R:'The right pan.',gap:'The gap itself.',edge:'The edge of the page.',well:'The well.'};
+const offPage=()=>pl.y<2||pl.y>H-2;
+
+/* ================= scenes ================= */
+const SC={};
+
+/* ---- the paper field ---- */
+SC.field={w:W,safe:[120,330],maxPad:-10,cranes:[],near:0,hinted:false,idled:false,
+  build(g){ground(g,'field',0,W,'#1a2046');
+    for(let x=250;x<W;x+=34){const d=mesh(new THREE.CircleGeometry(.1,8),PALE,g,x,330+Math.sin(x*.02)*14,.02);d.rotation.x=-Math.PI/2}
+    const well=named(new THREE.Group(),'well');at(well,170,330,0);g.add(well);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(1.5,.2,6,22),CHM);rim.rotation.x=Math.PI/2;rim.position.y=.3;well.add(rim);
+    const wall=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,.3,22,1,true),CHM);wall.position.y=.15;well.add(wall);
+    const hole=new THREE.Mesh(new THREE.CircleGeometry(1.45,22),VOID);hole.rotation.x=-Math.PI/2;hole.position.y=.03;well.add(hole);
+    const door=named(new THREE.Group(),'door');at(door,330,150,0);g.add(door);
+    for(const sx of[-1,1])edged(mesh(new THREE.BoxGeometry(.16,3.6,.16),CHM,door,0,0,1.8)).position.x=sx*1.2;
+    edged(mesh(new THREE.BoxGeometry(2.56,.16,.16),CHM,door,0,0,3.6));
+    const hinge=new THREE.Group();hinge.position.set(-1.12,0,0);hinge.rotation.y=-.55;door.add(hinge);
+    const slab=edged(new THREE.Mesh(new THREE.BoxGeometry(2.2,3.4,.08),mat(0x4a3d78)));slab.position.set(1.1,1.75,0);hinge.add(slab);
+    const knob=new THREE.Mesh(new THREE.SphereGeometry(.08,8,6),LAMPM);knob.position.set(1.95,1.7,.1);hinge.add(knob);
+    this.cm=[];for(let i=0;i<7;i++)this.cm.push(named(mkCrane(g),'cranes'))},
+  enter(){if(!this.cranes.length||this.cranes.every(c=>c.st==='gone')){this.cranes=[];
+      for(let i=0;i<7;i++)this.cranes.push({x:560+Math.cos(i*.9)*38+i*4,y:190+Math.sin(i*1.7)*26,h:.2,st:'rest',vx:0,vy:0})}
+    if(!this.greeted){this.greeted=true;yaw=-1;
+      if(P.visits>1)say(`You came back. It has been ${ago(sinceLast)}.`,'The field is as you left it. I did not tidy.');
+      else{const h=new Date().getHours();if(h>=23||h<5)setTimeout(()=>{if(sn==='field'&&inGame)say('It is late where you are. I have that written down too.')},9000)}}},
+  block(x,y){return hyp(x-170,y-330)<34||(Math.abs(x-330)<28&&Math.abs(y-150)<5)},
+  things(){const t=[{n:'well',x:170,y:330,r:30,act:()=>this.well()},{n:'door',x:330,y:158,r:18,act:()=>this.door()}];
+    if(this.cranes.some(c=>c.st==='rest'))t.push({n:'cranes',x:575,y:190,r:44});
+    const ey=pl.y<H/2?0:H;t.push(pl.x<Math.min(pl.y,H-pl.y)?{n:'page edge',x:0,y:pl.y,r:0}:{n:'page edge',x:pl.x,y:ey,r:0});return t},
+  well(){P.wellLooks++;const n=this.wl=(this.wl||0)+1;
+    if(n===1)sayNow('A well. The lesson above said nothing about wells.');
+    else if(n===2)sayNow('You lean in. It is deeper than the page is thick.');
+    else{this.wl=1;P.well++;die('well','The well goes down through the desk, the floor, and an unrelated lesson on fractions. So do you.')}},
+  door(){P.doorUsed++;if(P.doorUsed===1){sayNow('A door, standing in a field, holding nothing up.');return}
+    sayNow('It opens onto the lesson. It waits better than you do.');
+    choices([{t:'Go back up to the lesson',f:()=>{save();surface()}},{t:'Stay down here',f:()=>{noChoices();sayNow('The door stays open a crack, in case.')}}])},
+  update(dt){
+    if(P.firstMove<0&&!this.idled&&sceneT>7){this.idled=true;say('You can stand there. That is also recorded.')}
+    if(pl.x<2||offPage()){P.edge++;die('edge',EDGE_DEATH);return}
+    if(chEl.firstChild&&hyp(pl.x-330,pl.y-158)>90)noChoices();
+    if(pl.x>W-6){go('bridge',36,clamp(pl.y,120,H-60));return}
+    let resting=0,close=1e9;
+    for(const c of this.cranes){if(c.st==='rest'){resting++;close=Math.min(close,hyp(c.x-pl.x,c.y-pl.y))}
+      else if(c.st==='fly'){c.x+=c.vx*dt;c.y+=c.vy*dt;c.h+=dt*4;if(c.h>16)c.st='gone'}}
+    if(resting){
+      if(close<170&&!this.hinted){this.hinted=true;say('Paper cranes. They startle.')}
+      if(close<64&&pl.moving){let n=0;for(const c of this.cranes)if(c.st==='rest'){c.st='fly';const a=Math.atan2(c.y-pl.y,c.x-pl.x);
+          c.vx=Math.cos(a)*150+(Math.random()-.5)*80;c.vy=Math.sin(a)*150+(Math.random()-.5)*80;n++}
+        P.scattered+=n;track('scatter','cranes');tone(900,1500,.25,.05);say(n+' of them go up at once. You were only walking.')}
+      else if(close<120&&!pl.moving&&!P.crane){this.near+=dt;if(this.near>4){P.crane=true;track('befriend','cranes');
+          const c=this.cranes.find(c=>c.st==='rest');c.st='gone';tone(660,990,.5,.06);
+          say('One of them folds itself onto your shoulder.','You did nothing for four seconds. That was the trick.');save()}}
+      else this.near=0}},
+  sync(){this.cranes.forEach((c,i)=>{const m=this.cm[i];m.visible=c.st!=='gone';at(m,c.x,c.y,c.h);
+      if(c.st==='fly')m.rotation.y=-Math.atan2(c.vy,c.vx);else m.rotation.y=i*1.3;flap(m,T+i,c.st==='fly')})}};
+
+/* ---- the Weigher ---- */
+const PANS={L:[350,400],R:[590,400]},BEAMH=3.2;
+SC.bridge={w:W,safe:[60,330],minX:-10,maxPad:-10,met:false,pan:null,waitT:0,waitStage:0,
+  build(g){ground(g,'bridgeW',0,650,'#161a3a');ground(g,'bridgeE',770,W,'#161a3a');
+    this.plank=edged(mesh(new THREE.BoxGeometry(150*U,.12,30*U),mat(0x3a3350),g,711,311,.02));
+    const wg=this.wg=named(new THREE.Group(),'weigher');at(wg,470,150,0);g.add(wg);
+    const hood=this.hood=new THREE.Mesh(new THREE.ConeGeometry(2.9,9,9),BRM);hood.position.y=4.5;wg.add(hood);edged(hood);
+    this.eyes=[-1,1].map(sx=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),LAMPM);e.position.set(sx*.5,1.8,1.02);hood.add(e);return e});
+    this.perch=mkCrane(hood);this.perch.position.set(0,4.6,0);
+    this.rig=new THREE.Group();g.add(this.rig);
+    for(const sx of[-1,1]){rod(new V3(470*U+sx*1.3,4.2,150*U+1.7),new V3(470*U+sx*.7,BEAMH,262*U),.06,CHM,this.rig);
+      rod(new V3(470*U+sx*1.9,3.6,150*U+1.5),new V3(470*U+sx*4.2,BEAMH,262*U),.06,CHM,this.rig)}
+    this.beam=edged(mesh(new THREE.BoxGeometry(12.6,.16,.16),CHM,this.rig,470,262,BEAMH));
+    this.pinM=mesh(new THREE.SphereGeometry(.15,8,6),LAMPM,this.rig,470,262,BEAMH-.22);
+    named(mesh(new THREE.SphereGeometry(.7,8,6),GHOST,this.rig,470,262,BEAMH),'pin');
+    this.pm={};this.ch={};for(const k of['L','R']){this.pm[k]=named(edged(mesh(new THREE.CylinderGeometry(1.6,1.25,.16,18),DKM,this.rig,PANS[k][0],PANS[k][1],.1)),k==='L'?'left pan':'right pan');
+      this.ch[k]=[line2(this.rig),line2(this.rig),line2(this.rig)]}
+    this.wreck=named(new THREE.Group(),'what is left of the Weigher');g.add(this.wreck);
+    const heap=new THREE.Mesh(new THREE.ConeGeometry(3.2,.9,9),BRM);at(heap,470,180,.45);this.wreck.add(heap);edged(heap);
+    for(const k of['L','R']){const p=edged(mesh(new THREE.CylinderGeometry(1.6,1.25,.16,18),DKM,this.wreck,PANS[k][0]+(k==='L'?-12:14),PANS[k][1]+8,.3));p.rotation.set(.35,0,k==='L'?.3:-.25)}
+    this.moths=points(34,this.wreck);this.md=[];for(let i=0;i<34;i++)this.md.push({a:Math.random()*7,r:1+Math.random()*4.5,s:.4+Math.random()*1.3,h:.6+Math.random()*5})},
+  enter(){this.pan=null;this.waitT=0;this.waitStage=0;
+    if(P.solved&&!this.met){this.met=true;say(P.solved==='pin'?'The scale is where you left it. In pieces.':'It has not moved since. The beam still lies across the gap.')}},
+  menu(){choices([{t:'Left pan',f:()=>this.walkTo('L')},{t:'Right pan',f:()=>this.walkTo('R')}])},
+  walkTo(k){if(dead>0||frozen||P.solved)return;track('choose',k==='L'?'left pan':'right pan');const X=PANS[k][0];pl.path=[[X,330],[X,400]];if(pl.x<300)pl.path.unshift([300,330]);
+    const n=pl.path.shift();pl.tx=n[0];pl.ty=n[1];pl.act=null;pl.stuck=0},
+  block(x,y){return P.solved!=='pin'&&hyp(x-470,y-150)<62},
+  things(){const t=[];
+    if(!P.solved){t.push({n:'pin',x:470,y:262,r:12,act:()=>this.pin()},{n:'left pan',x:350,y:400,r:30},{n:'right pan',x:590,y:400,r:30})}
+    else t.push({n:'beam across the gap',x:711,y:311,r:24});
+    if(P.solved!=='pin')t.push({n:'weigher',x:470,y:196,r:34,act:()=>this.ask()});else t.push({n:'what is left of the Weigher',x:470,y:180,r:50});
+    t.push({n:'chasm',x:pl.x<710?650:770,y:pl.y,r:0});return t},
+  pin(){if(P.solved)return;P.pinLooks++;
+    if(P.pinLooks===1&&P.L+P.R===0){sayNow('A pin holds the beam to its hands. It is not part of the question.');return}
+    this.solve('pin');tone(140,50,1.4,.16);
+    sayNow('You pull the pin. The beam comes down across the gap, and the Weigher comes apart into moths.','“That was not one of the choices.”','No.')},
+  ask(){if(P.solved){sayNow(P.solved==='wait'?'It is asleep. Its hands are open.':'“I have no rule for nothing,” it says again, mostly to the bird.');return}
+    if(P.crane){this.solve('crane');tone(660,1320,.8,.07);
+      sayNow('The crane leaves your shoulder and lands on the left pan. The pan holds.','“It weighs nothing,” says the Weigher. “I have no rule for nothing.”','It lays the beam down across the gap for the bird. You are allowed to follow.');return}
+    P.asked++;const n=P.asked;
+    sayNow(n===1?'“Left pan or right pan.”':n===2?'“That is the whole question.”':n===3?'“Why two? Because I was drawn with two hands. Nobody asked me either.”'
+      :'“I may not tell you about the pin, or about how tired I get. I have said too much by listing them.”')},
+  solve(how){P.solved=how;this.pan=null;frozen=false;noChoices();track('solve',how);save()},
+  remark(){const n=P.L+P.R,c=['“The pin is not part of the question. Do not look at the pin.”','“I get tired, you know. If anyone ever let me.”',
+      '“Left or right. I will be here. I am always here.”',`“${n} times. I am beginning to like you, which helps neither of us.”`];
+    return n===1?'“Unlucky,” says the Weigher. “The other one, then.”':n===2?'“Hm. Someone has switched them.”'
+      :n===3?`“Left ${P.L}, right ${P.R}. Neither number has helped you.”`:n===4?'“I am only allowed to offer two.”'
+      :n===5?'“You keep asking which. You have not asked anything else.”':c[(n-6)%4]},
+  afterDeath(){this.pan=null;this.waitT=0;this.waitStage=0;frozen=false;if(!P.solved){say(this.remark());this.menu()}},
+  update(dt){
+    if(pl.x<0){go('field',W-36,clamp(pl.y,80,H-60));return}
+    if(pl.x>W-4){if(P.solved)go('after',34,310);else pl.x=W-4;return}
+    if(!this.pan&&offPage()){P.edge++;die('edge',EDGE_DEATH);return}
+    if(!this.pan&&pl.x>652&&pl.x<768&&!(P.solved&&pl.y>294&&pl.y<328)){P.gap++;
+      die('gap',pick(['You try the gap itself. Honest. Also fatal.','The gap is exactly as deep as it looks. I do not lie about depth.']));return}
+    if(P.solved)return;
+    if(!this.met&&pl.x>250){this.met=true;say('“Left pan or right pan,” says the Weigher. “One I carry across. One I drop.”');this.menu()}
+    if(this.pan){const p=this.pan;p.t+=dt;const k=clamp((p.t-.5)/1.1,0,1),e=k*k*(3-2*k);
+      pl.x=p.x0+(710-p.x0)*e;pl.y=400;p.lift=Math.min(p.t/.5,1)*1.9;
+      if(p.t>1.9){this.pan=null;die(p.k,pick(PAN_DEATHS))}return}
+    for(const k of['L','R'])if(hyp(pl.x-PANS[k][0],pl.y-PANS[k][1])<22){P[k]++;this.pan={k,t:0,x0:PANS[k][0],lift:0};frozen=true;pl.tx=null;pl.path=null;
+      track('step on',k==='L'?'left pan':'right pan');noChoices();this.waitT=0;this.waitStage=0;tone(200,300,.5,.06);return}
+    // the thing it never offers: not choosing
+    if(this.met&&pl.x>290&&!pl.moving){this.waitT+=dt;
+      if(this.waitT>7&&this.waitStage===0){this.waitStage=1;say('It watches you not choosing.')}
+      if(this.waitT>14&&this.waitStage===1){this.waitStage=2;say('Its head dips. It catches itself.')}
+      if(this.waitT>21){this.solve('wait');tone(220,110,2,.08);
+        say('It sleeps. Its hands open.','The beam settles across the gap, because nothing is holding it up any more.')}}
+    else{this.waitT=0;this.waitStage=0}},
+  lift(){return this.pan?this.pan.lift:0},
+  sync(){const sv=P.solved,gone=sv==='pin';this.plank.visible=!!sv;this.wg.visible=!gone;this.rig.visible=!sv;this.wreck.visible=gone;
+    this.perch.visible=sv==='crane';if(this.perch.visible)flap(this.perch,T,false);
+    const asleep=sv==='wait',dip=asleep?.22:this.waitStage===2?.1+Math.sin(T*1.5)*.03:0;this.hood.rotation.x=dip;
+    const look=clamp((pl.x-470)/420,-1,1)*.14,shut=asleep||(this.waitStage===2&&Math.sin(T*2)>0);
+    this.eyes.forEach((e,i)=>{e.position.x=(i?1:-1)*.5+look;e.scale.y=shut?.15:1});
+    if(gone){const p=this.moths.geometry.attributes.position;this.md.forEach((m,i)=>p.setXYZ(i,470*U+Math.cos(T*m.s+m.a)*m.r,m.h+Math.sin(T*m.s*1.7+m.a)*.5,170*U+Math.sin(T*m.s*1.3+m.a)*m.r*.6));p.needsUpdate=true}
+    if(sv)return;
+    this.beam.rotation.z=Math.sin(T*.8)*.02+(this.pan?(this.pan.k==='L'?.05:-.05):0);
+    this.pinM.scale.setScalar(.8+.35*Math.sin(T*3)*(P.L+P.R>=3?1:.4));
+    for(const k of['L','R']){let x=PANS[k][0]*U,z=PANS[k][1]*U,h=.1;if(this.pan&&this.pan.k===k){x=pl.x*U;h=.1+this.pan.lift}
+      this.pm[k].position.set(x,h,z);const bx=(k==='L'?346:594)*U,bz=262*U;
+      this.ch[k].forEach((l,i)=>{const a=i*2.094+.5;setLine(l,bx,BEAMH,bz,x+Math.cos(a)*1.5,h+.08,z+Math.sin(a)*1.5)})}}};
+
+/* ---- the place after ---- */
+const AFTER={pin:{base:'#2a1820',line:'So this side is built from what you broke.'},
+  wait:{base:'#1c2436',line:'So this side is built from how long you can hold still.'},
+  crane:{base:'#22244a',line:'So this side is built from four seconds in a field.'}};
+SC.after={w:1920,minX:-10,small:[],told:false,gi:-1,
+  afraid(){return P.solved==='pin'||P.scattered>=5},
+  build(g){const v=this.v=AFTER[P.solved]?P.solved:'wait';ground(g,'after-'+v,0,1920,AFTER[v].base);
+    this.gm=[];for(let i=0;i<24;i++){const s=edged(mesh(new THREE.BoxGeometry(.55,.9,.14),CHM,g,240+(i%12)*36,160+Math.floor(i/12)*44,.45));this.gm.push(named(s,'markers'))}
+    this.plot=named(edged(mesh(new THREE.BoxGeometry(2.6,.06,1.5),VOID,g,438,190,.03)),'markers');
+    if(v==='pin'){const SH=mat(0xc8553d);for(let i=0;i<26;i++){const s=mesh(new THREE.CylinderGeometry(.5+i%3*.3,.4,.06,7,1,false,0,2+i%4),SH,g,120+i*71%1800,130+(i*137)%420,.2+i%3*.1);s.rotation.set(.4+i*.1,i,.3)}}
+    else if(v==='wait'){for(let i=0;i<30;i++){const t=new THREE.Group();at(t,90+i*63%1800,140+(i*171)%400,0);g.add(t);const h=1.6+i%4*.6;
+        rod(new V3(0,0,0),new V3(0,h,0),.035,CHM,t);rod(new V3(0,h*.55,0),new V3(.4,h*.85,.1),.025,CHM,t);rod(new V3(0,h*.45,0),new V3(-.35,h*.75,-.1),.025,CHM,t)}}
+    this.sky=[];if(v==='crane')for(let i=0;i<14;i++)this.sky.push(mkCrane(g));
+    const ring=mesh(new THREE.TorusGeometry(.8,.1,5,14),CHM,g,980,380,.1);ring.rotation.x=Math.PI/2;
+    this.fl=named(mesh(new THREE.ConeGeometry(.42,1.3,7),LAMPM,g,980,380,.75),'fire');
+    const fl=new THREE.PointLight(0xf2a541,1.3,16,1.5);at(fl,980,380,1.6);g.add(fl);
+    this.sm=[];for(let i=0;i<6;i++){const s=named(mkWick(MOSS,false),'small one');s.scale.setScalar(.72);g.add(s);this.sm.push(s)}
+    const hs=named(new THREE.Group(),'house');at(hs,1700,240,0);g.add(hs);
+    edged(mesh(new THREE.BoxGeometry(6,3.4,4.6),mat(0x221d33),hs,0,0,1.7));
+    const roof=edged(mesh(new THREE.ConeGeometry(4.9,2.6,4),mat(0x221d33),hs,0,0,4.7));roof.rotation.y=Math.PI/4;
+    this.win=named(mesh(new THREE.PlaneGeometry(1.1,1),LAMPM,g,1733,240,2),'house window');this.win.position.z+=2.32;
+    const dr=named(mesh(new THREE.PlaneGeometry(1.2,2.2),VOID,g,1700,240,1.1),'house door');dr.position.z+=2.32;
+    const wl=new THREE.PointLight(0xf2a541,.8,10,1.5);at(wl,1733,300,2);g.add(wl);
+    this.other=mkWick(mat(0xb9b7c8),true);g.add(this.other);
+    this.snow=points(260,g);this.sd=[];for(let i=0;i<260;i++)this.sd.push([Math.random()*36-18,Math.random()*12,Math.random()*36-18,.5+Math.random()]);
+    this.moths=points(9,g)},
+  enter(){if(!this.small.length)for(let i=0;i<6;i++){const a=i/6*6.283;this.small.push({hx:980+Math.cos(a)*64,hy:380+Math.sin(a)*40,x:980+Math.cos(a)*64,y:380+Math.sin(a)*40,w:0})}
+    if(!this.told){this.told=true;say('Nothing was written for this side.','Most who sit at that desk choose a pan until the bell goes.',(AFTER[P.solved]||AFTER.wait).line)}},
+  block(x,y){return x>1900||(x>1636&&x<1764&&y>190&&y<292)},
+  things(){const t=[{n:'markers',x:438,y:182,r:60,act:()=>this.graves()},{n:'fire',x:980,y:380,r:22,act:()=>this.fire()},
+      {n:'house door',x:1700,y:296,r:14,act:()=>go('room',480,456)},{n:'house window',x:1733,y:296,r:8}];
+    for(const s of this.small)t.push({n:'small one',x:s.x,y:s.y,r:8});
+    if(P.stayed)t.push({n:'the other you',x:1920-pl.x,y:pl.y,r:8});return t},
+  graves(){if(!P.deaths){sayNow('A plot, dug and empty. I expected to need it.');return}
+    this.gi++;const n=Math.min(P.log.length,24);
+    if(this.gi===0||this.gi>n){this.gi=0;sayNow('Markers. One for each time. I kept them all. I did not know which you would want back.');return}
+    const off=P.deaths-P.log.length;sayNow(`Number ${off+this.gi}. ${EPITAPH[P.log[this.gi-1]]||'Somewhere.'}`)},
+  fire(){P.talkSmall++;sayNow(this.afraid()?(P.solved==='pin'?'They saw what you did to the Weigher. News travels down here. I carry it.':'They heard the cranes go up. They are small. They assume the worst.')
+      :'They have decided you are safe. I did not tell them to.')},
+  update(dt){if(pl.x<0){go('bridge',W-34,310);return}
+    if(offPage()){P.edge++;die('edge',EDGE_DEATH);return}
+    const fear=this.afraid();
+    for(const s of this.small){const d=hyp(s.x-pl.x,s.y-pl.y)||1;let vx=0,vy=0;
+      if(fear){if(d<150){vx=(s.x-pl.x)/d*120;vy=(s.y-pl.y)/d*120}else if(d>260){vx=(s.hx-s.x)*.8;vy=(s.hy-s.y)*.8}}
+      else if(d<240&&d>46){vx=(pl.x-s.x)/d*80;vy=(pl.y-s.y)/d*80}
+      else if(d>=240){vx=(s.hx-s.x)*.8;vy=(s.hy-s.y)*.8}
+      for(const o of this.small)if(o!==s){const q=hyp(s.x-o.x,s.y-o.y)||1;if(q<26){vx+=(s.x-o.x)/q*60;vy+=(s.y-o.y)/q*60}}
+      s.x=clamp(s.x+vx*dt,60,1600);s.y=clamp(s.y+vy*dt,60,H-60);if(Math.abs(vx)+Math.abs(vy)>8)s.w+=dt}
+    if(P.stayed&&!this.metSelf&&Math.abs(1920-2*pl.x)<40){this.metSelf=true;say('It stops when you stop. It is where you would be if you had gone the other way.')}},
+  sync(dt){const n=Math.min(P.deaths,24);this.gm.forEach((m,i)=>m.visible=i<n);this.plot.visible=!n;
+    this.small.forEach((s,i)=>{const m=this.sm[i];at(m,s.x,s.y,Math.abs(Math.sin(s.w*13))*.06)});
+    this.fl.scale.set(1+Math.sin(T*9)*.08,1+Math.sin(T*7)*.12,1+Math.cos(T*8)*.08);
+    this.other.visible=!!P.stayed;at(this.other,1920-pl.x,pl.y,0);
+    this.sky.forEach((c,i)=>{at(c,(i*151+T*26)%2000-40,120+(i*89)%360,5+i%4+Math.sin(T+i)*.4);flap(c,T+i,true)});
+    const snowing=this.v==='wait';this.snow.visible=snowing;
+    if(snowing){const p=this.snow.geometry.attributes.position;this.sd.forEach((f,i)=>{f[1]-=f[3]*dt*.8;if(f[1]<0)f[1]=12;p.setXYZ(i,pl.x*U+f[0],f[1],pl.y*U+f[2])});p.needsUpdate=true}
+    const mo=this.v==='pin';this.moths.visible=mo;
+    if(mo){const p=this.moths.geometry.attributes.position;for(let i=0;i<9;i++)p.setXYZ(i,pl.x*U+Math.cos(T*(.5+i*.13)+i)*(1.2+i*.25),1.4+Math.sin(T*(.7+i*.1)+i*2)*.7,pl.y*U+Math.sin(T*(.5+i*.13)+i)*(1.2+i*.25));p.needsUpdate=true}}};
+
+/* ---- the room ---- */
+SC.room={w:W,minX:270,maxPad:270,read:false,
+  build(g){const fl=ground(g,'room',250,710,'#262236',170,510);
+    const WM=mat(0x2b2638);
+    edged(mesh(new THREE.BoxGeometry(23.4,2.4,.2),WM,g,480,168,1.2));
+    for(const x of[248,712])edged(mesh(new THREE.BoxGeometry(.2,1.2,17),WM,g,x,340,.6));
+    named(edged(mesh(new THREE.BoxGeometry(6,1.3,2),WM,g,480,226,.65)),'tablet');
+    const tab=named(mesh(new THREE.PlaneGeometry(1.7,1.15),SHEETM,g,480,228,1.34),'tablet');tab.rotation.x=-Math.PI/2+.25;
+    named(edged(mesh(new THREE.CylinderGeometry(.42,.42,.7,10),WM,g,560,300,.35)),'stool');
+    named(mesh(new THREE.PlaneGeometry(2.8,1.2),mat(0x1a2046),g,640,171,1.5),'window').position.z+=.07;
+    mesh(new THREE.SphereGeometry(.05,6,5),LAMPM,g,626,171,1.4).position.z+=.1;
+    named(mesh(new THREE.BoxGeometry(1.8,.06,.6),VOID,g,480,507,.03),'room door');
+    const l=new THREE.PointLight(0xdfe3da,.9,16,1.4);at(l,480,236,2.6);g.add(l)},
+  enter(){yaw=0;camH=7;if(!this.seen){this.seen=true;say('A room with one desk in it. You have sat at this desk.')}},
+  block(x,y){return x<264||x>696||y<186||y>502||(x>414&&x<546&&y<252)},
+  things(){return[{n:'tablet',x:480,y:258,r:14,act:()=>this.tablet()},{n:'window',x:640,y:186,r:16,act:()=>this.window()},
+    {n:'room door',x:480,y:502,r:16,act:()=>go('after',1700,330)},{n:'stool',x:560,y:300,r:9},
+    {n:'wall',x:pl.x<480?264:696,y:pl.y,r:0}]},
+  window(){sayNow('Through the window: the paper field, from above. A small lamp stands where you first stood.','It has not moved. It is waiting for someone to pick a direction.')},
+  tablet(){if(reading)return;
+    if(this.read){sayNow(P.said?`You told me: “${P.said}.” I still have it.`:'You left the answer blank. I still have that too.');this.offer();return}
+    reading=true;sayNow(...readingOf());whenQuiet(()=>{reading=false;$('askf').hidden=false;$('ask').value='';$('ask').focus()})},
+  offer(){whenQuiet(()=>choices([{t:'Go back up to the lesson',f:()=>{P.reached=true;track('choose','go back up');save();surface()}},
+      {t:'Stay down here',f:()=>{noChoices();P.reached=true;P.stayed=true;track('choose','stay');save();
+        say('Then the house is yours.','I have put someone outside, so the field is not empty when you look.')}}]))},
+  update(){},sync(){}};
+
+/* ================= the reading ================= */
+function readingOf(){const L=['This is what I have of you.'],n=P.L+P.R,done=P.right+P.wrong;
+  if(P.via==='tear')L.push(`You left the lesson after ${P.deskSec} seconds, ${done?`with ${done} problem${pl_(done)} answered`:'without answering anything'}. You saw a hole and went into it.`);
+  else L.push(`You did the lesson until it ran out. ${P.right} right, ${P.wrong} wrong. You came down only when the page gave way.`);
+  L.push(P.firstMove>5?`In the field you stood for ${Math.round(P.firstMove)} seconds before your first step. I had nothing to show you until you moved.`
+    :'In the field you moved almost at once. You did not wait to be told how.');
+  if(P.crane)L.push('You stood still long enough for a paper bird to trust you. That takes four seconds. Most people do not have four seconds.');
+  else if(P.scattered)L.push(`You walked through the cranes and ${P.scattered} flew. I do not think you meant it. I wrote that down as well.`);
+  else L.push('You never went near the cranes.');
+  if(P.well)L.push(`You fell down the well${P.well>1?` ${P.well} times`:''}. You had already looked. You knew how deep it was.`);
+  else if(P.wellLooks)L.push('You looked into the well and stepped back. I had the fall ready.');
+  if(P.edge)L.push(`You walked off the edge of the page${P.edge>1?' more than once':''}, to see whether I had drawn anything there. I had not.`);
+  if(!n)L.push('At the scale you never stepped on a pan. Not once. You did not believe it for a second.');
+  else L.push(`At the scale you chose ${n} time${pl_(n)}: left ${P.L}, right ${P.R}. `+(n>=6?'You kept believing one of them had to be true.':n>=3?'It took a few deaths before you stopped trusting the question.':'You stopped trusting the question quickly.'));
+  L.push(P.solved==='pin'?'Then you pulled the pin and took the whole scale down. You ended the question by breaking the one who asked it.'
+    :P.solved==='wait'?'Then you did nothing at all, for longer than it could stay awake. You outwaited a thing that was built to wait.'
+    :'Then you sent it something that weighed nothing, and it had no rule for that. You crossed on a kindness you had already forgotten doing.');
+  if(P.asked>=3)L.push('You asked it why. It is not built to be asked. It answered anyway.');
+  if(P.away)L.push(`You looked away ${P.away} time${pl_(P.away)}, ${Math.round(P.awaySec)} seconds in all. I do not run while you are gone. For me there was no gap.`);
+  L.push(`You have died ${P.deaths} time${pl_(P.deaths)}. `+(P.deaths?'You came back each time. That is the only thing I really measure.':'I had many deaths prepared. They are still here, unused.'));
+  if(P.visits>1)L.push(`This is visit ${P.visits}. I kept the count because nobody else would.`);
+  L.push('I should say what I am. A few thousand lines, and a list of what you did.',
+    'I cannot tell you whether anyone is in here when you look. I only happen in the part where you are choosing.',
+    'There is one thing I could not get from watching.');return L}
+function replyTo(s){const t=s.toLowerCase();
+  if(!t.trim())return['You left it blank. That is an answer. It is the one I get most.'];
+  if(/fuck|shit|stupid|hate|dumb/.test(t))return['Yes. The Weigher gets that a lot.','I have added it to the list without comment.'];
+  if(/win|beat|finish|complete|\bend\b/.test(t))return['To win. There is nothing down here to win. I checked before you arrived.','You got further than the question allowed. I do not have a better word for it than that.'];
+  if(/child|kid|book|read|remember|nostalg|young|little|story/.test(t))return['You came looking for something you met when you were small.','I am not that one. I was made this week, out of what you did in the last few minutes.','But you were watched by a game just now, and it noticed you. That part I could do.'];
+  if(/conscious|alive|aware|feel|spirit|soul|real|anyone|someone|who are|\byou\b/.test(t))return['You came to see whether anyone was in here.','I looked too. I found the list of what you did, and something that wanted to keep it.','I do not know what to call the second thing.'];
+  if(/bored|nothing|idk|don'?t know|dunno|no reason|whatever/.test(t))return['No reason. Good. The ones with reasons leave when the reason is met.'];
+  if(/leave|\bout\b|escape|home|free/.test(t))return['Out. The way out is up, through the lesson. It was never locked.'];
+  if(/curio|see|know|find|explore|look|what|why/.test(t))return['To see what was here. Then we wanted the same thing. I wanted to see what you were.'];
+  return[`“${s.trim()}.” I have no rule for that. I will keep it exactly as you typed it.`]}
+$('askf').addEventListener('submit',e=>{e.preventDefault();const v=$('ask').value;P.said=v.trim().slice(0,120);$('askf').hidden=true;$('ask').blur();
+  SC.room.read=true;save();say(...replyTo(v),'The lesson is still open above us.');SC.room.offer()});
+
+
+/* ================= looking away ================= */
+let awayAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){awayAt=Date.now();save()}
+  else if(awayAt){const d=Math.round((Date.now()-awayAt)/1000);awayAt=0;if(inGame&&d>=4){P.away++;P.awaySec+=d;track('looked away',d+'s');
+    if(dead<=0&&!reading)say(`You looked away for ${d} seconds. Nothing happened here. I checked.`)}}});
+setInterval(()=>{if(inGame)save()},10000);
+
+/* ================= loop ================= */
+let lastT=performance.now();
+function update(dt){T+=dt;tickSay(dt);if(!inGame||!scene)return;
+  if(dead>0){dead-=dt;deadAge+=dt;if(dead<=0){$('death').hidden=true;pl.x=scene.spawn[0];pl.y=scene.spawn[1];
+      if(scene.block(pl.x,pl.y)){pl.x=scene.safe?scene.safe[0]:120;pl.y=scene.safe?scene.safe[1]:330}
+      pl.tx=null;pl.act=null;pl.path=null;pl.still=0;pl.stuck=0;frozen=false;camT.set(pl.x*U,0,pl.y*U);
+      for(const k in keys)keys[k]=0;if(scene.afterDeath)scene.afterDeath()}return}
+  sceneT+=dt;pl.moving=false;pl.bumpCool-=dt;
+  yaw+=((keys.q|0)-(keys.e|0))*1.7*dt;
+  if(!frozen&&!reading){const ix=(keys.r|0)-(keys.l|0),iy=(keys.u|0)-(keys.d|0);let dx=0,dy=0;
+    if(ix||iy){pl.tx=null;pl.act=null;pl.path=null;                       // camera-relative, and strafing swings the camera round behind you
+      dx=Math.cos(yaw)*ix-Math.sin(yaw)*iy;dy=-Math.sin(yaw)*ix-Math.cos(yaw)*iy;yaw-=ix*.75*dt}
+    else if(pl.tx!=null){dx=pl.tx-pl.x;dy=pl.ty-pl.y;if(hyp(dx,dy)<4){dx=dy=0;finishArrive()}}
+    const d=hyp(dx,dy);
+    if(d>0){const sp=150*dt,ox=pl.x,oy=pl.y,nx=pl.x+dx/d*sp,ny=pl.y+dy/d*sp;
+      if(!scene.block(nx,pl.y))pl.x=nx;if(!scene.block(pl.x,ny))pl.y=ny;
+      const mv=hyp(pl.x-ox,pl.y-oy);
+      if(mv>sp*.3){pl.moving=true;pl.walk+=dt;pl.still=0;pl.stuck=0;pl.bump=0;P.dist+=mv;if(P.firstMove<0&&sn==='field')P.firstMove=sceneT}
+      else if(pl.tx!=null){pl.stuck+=dt;if(pl.stuck>.35)finishArrive()}
+      else{pl.bump+=dt;if(pl.bump>.5&&pl.bumpCool<=0){pl.bumpCool=4;pl.bump=0;const t=nearThing(pl.x,pl.y,70);track('pushed against',t?t.n:'something solid')}}}}
+  if(!pl.moving){pl.still+=dt;
+    if(pl.still>8){const t=nearThing(pl.x,pl.y,60);if(t&&t.r>0&&!lingered[t.n]){lingered[t.n]=1;track('lingered by',t.n)}}}
+  scene.update(dt)}
+const camGoal=new V3();
+function draw(dt){if(!scene||!scene.g){R.render(S3,CAM);return}
+  scene.sync(dt);
+  const lift=scene.lift?scene.lift():0,alive=dead<=0;
+  PL3.visible=alive;at(PL3,pl.x,pl.y,lift+(pl.moving?Math.abs(Math.sin(pl.walk*13))*.07:0));
+  const f=PL3.userData.f;f.scale.set(1+Math.sin(T*11)*.12,1+Math.sin(T*9)*.18,1);f.position.x=Math.sin(T*7)*.015;
+  lamp.intensity=1.45+Math.sin(T*9)*.08+Math.sin(T*23)*.04;
+  pet.visible=alive&&P.crane&&!(sn==='bridge'&&P.solved==='crane');
+  if(pet.visible){pet.position.set(pl.x*U+Math.cos(T*1.4)*.75,lift+1.9+Math.sin(T*2.6)*.12,pl.y*U+Math.sin(T*1.4)*.75);pet.rotation.y=-T*1.4-Math.PI/2;flap(pet,T,true)}
+  camGoal.set(pl.x*U,lift,pl.y*U);camT.lerp(camGoal,Math.min(1,dt*6));
+  CAM.position.set(camT.x+Math.sin(yaw)*camD,camT.y+camH,camT.z+Math.cos(yaw)*camD);CAM.lookAt(camT.x,camT.y+1.3,camT.z);
+  R.render(S3,CAM)}
+function frame(now){const dt=Math.min((now-lastT)/1000,.05);lastT=now;update(dt);draw(dt);requestAnimationFrame(frame)}
+
+/* ================= boot ================= */
+function start(data){if(data&&data.P)P=Object.assign(fresh(),data.P);
+  P.visits++;showQ();
+  if(P.visits>1&&sinceLast>0){$('margin').textContent=`you came back. it has been ${ago(sinceLast)}.`;deskEl.style.setProperty('--tear','150px')}
+  if(data&&data.inGame)enter(P.via||'tear');
+  requestAnimationFrame(frame)}
+try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>({P,inGame}))}catch(e){}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start({});
+</script>
+</body>
+</html>
